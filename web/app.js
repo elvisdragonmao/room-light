@@ -1,4 +1,7 @@
 const DEFAULT_HOST = "192.168.1.134";
+const SECURE_CONTROL_HOSTS = new Set(["g.elvismao.com"]);
+
+maybeUpgradePublicControlPage();
 
 const MODES = [
   { id: "gradient", name: "單純漸層", tag: "still" },
@@ -265,6 +268,68 @@ function getApiBase() {
   return host.replace(/\/+$/, "");
 }
 
+function hostnameFromInput(value) {
+  try {
+    let host = String(value || "").trim();
+    if (!/^https?:\/\//i.test(host)) {
+      host = `http://${host}`;
+    }
+    return new URL(host).hostname.toLowerCase();
+  } catch (error) {
+    return "";
+  }
+}
+
+function isLoopbackHostname(hostname) {
+  return hostname === "localhost" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "[::1]" ||
+    hostname.startsWith("127.");
+}
+
+function isPrivateIpv4(hostname) {
+  const parts = hostname.split(".").map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+
+  return parts[0] === 10 ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168) ||
+    (parts[0] === 169 && parts[1] === 254);
+}
+
+function isLocalNetworkHostname(hostname) {
+  return isLoopbackHostname(hostname) ||
+    isPrivateIpv4(hostname) ||
+    hostname.endsWith(".local");
+}
+
+function isLocalNetworkUrl(url) {
+  return isLocalNetworkHostname(url.hostname.toLowerCase());
+}
+
+function maybeUpgradePublicControlPage() {
+  if (window.location.protocol !== "http:" || !SECURE_CONTROL_HOSTS.has(window.location.hostname)) {
+    return;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const targetHost = hostnameFromInput(params.get("ip") ||
+    params.get("host") ||
+    window.localStorage.getItem("room-light-host") ||
+    DEFAULT_HOST);
+
+  if (!isLocalNetworkHostname(targetHost)) {
+    return;
+  }
+
+  const secureUrl = new URL(window.location.href);
+  secureUrl.protocol = "https:";
+  window.location.replace(secureUrl.href);
+}
+
 function getCurrentSettings() {
   return {
     mode: state.mode,
@@ -276,16 +341,27 @@ function getCurrentSettings() {
 }
 
 function updateMixedContentNotice() {
-  const base = getApiBase();
-  const isHttpApi = base.startsWith("http://");
-  const isLoopback = /^http:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(base);
+  const baseUrl = new URL(getApiBase());
+  const isHttpApi = baseUrl.protocol === "http:";
+  const isLocalNetworkApi = isLocalNetworkUrl(baseUrl);
+  const pageHostname = window.location.hostname.toLowerCase();
+  const isPublicHttpPage = window.location.protocol === "http:" &&
+    !isLocalNetworkHostname(pageHostname) &&
+    !window.isSecureContext;
 
-  if (window.location.protocol === "https:" && isHttpApi && !isLoopback) {
-    const httpUrl = new URL(window.location.href);
-    httpUrl.protocol = "http:";
+  if (isPublicHttpPage && isLocalNetworkApi) {
+    const httpsUrl = new URL(window.location.href);
+    httpsUrl.protocol = "https:";
     els.mixedContentNotice.hidden = false;
     els.mixedContentNotice.innerHTML =
-      `瀏覽器可能會阻擋 HTTPS 頁面直接控制 HTTP ESP32。可改開 <a href="${httpUrl.href}">HTTP 版控制台</a>，或讓 Pages 不強制 HTTPS。`;
+      `瀏覽器會阻擋 HTTP 公開頁面控制區網 ESP32。請改開 <a href="${httpsUrl.href}">HTTPS 版控制台</a>，並在跳出區網存取權限時允許。`;
+    return;
+  }
+
+  if (window.location.protocol === "https:" && isHttpApi && isLocalNetworkApi) {
+    els.mixedContentNotice.hidden = false;
+    els.mixedContentNotice.innerHTML =
+      "瀏覽器可能會要求區網存取權限；若跳出提示，請允許這個控制台連到 ESP32。";
     return;
   }
 
@@ -299,11 +375,17 @@ async function apiGet(path, params = {}) {
     url.searchParams.set(key, value);
   }
 
-  const response = await fetch(url.toString(), {
+  const fetchOptions = {
     method: "GET",
     cache: "no-store",
     mode: "cors"
-  });
+  };
+
+  if (url.protocol === "http:" && isLocalNetworkUrl(url)) {
+    fetchOptions.targetAddressSpace = "local";
+  }
+
+  const response = await fetch(url.toString(), fetchOptions);
 
   const text = await response.text();
   let payload = {};

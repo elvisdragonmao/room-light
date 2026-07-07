@@ -41,7 +41,7 @@ const char* WIFI_PASS = ROOM_LIGHT_WIFI_PASS;
 const char* AP_SSID = ROOM_LIGHT_AP_SSID;
 const char* AP_PASS = ROOM_LIGHT_AP_PASS;
 
-const char* CONTROL_PAGE_URL = "http://g.elvismao.com/room-light";
+const char* CONTROL_PAGE_URL = "https://g.elvismao.com/room-light";
 
 CRGB leds[MAX_LEDS];
 

@@ -5,7 +5,7 @@ ESP32 + WS2812B room light controller.
 韌體只負責 Wi-Fi、LED render loop、開機預設寫入和 JSON API；控制網頁放在 `web/`，可部署到 GitHub Pages，例如：
 
 ```text
-http://g.elvismao.com/room-light?ip=192.168.1.134
+https://g.elvismao.com/room-light?ip=192.168.1.134
 ```
 
 這樣 ESP32 不需要在 flash 裡塞整包 HTML/CSS/JS，也比較容易調整前端 UI。
@@ -66,7 +66,7 @@ cp wifi_config.example.h wifi_config.h
 Serial monitor 會印出目前 IP。外部控制頁使用 query string 指定 ESP32：
 
 ```text
-http://g.elvismao.com/room-light?ip=192.168.1.134
+https://g.elvismao.com/room-light?ip=192.168.1.134
 ```
 
 也可以在網頁上的 `ESP32` 欄位手動輸入 IP 或完整 URL。
@@ -86,7 +86,7 @@ http://g.elvismao.com/room-light?ip=192.168.1.134
   "speed": 120,
   "color": "#0078FF",
   "ip": "192.168.1.134",
-  "controlPage": "http://g.elvismao.com/room-light"
+  "controlPage": "https://g.elvismao.com/room-light"
 }
 ```
 
@@ -217,13 +217,27 @@ GitHub Pages workflow 在 [.github/workflows/pages.yml](.github/workflows/pages.
 https://g.elvismao.com/room-light?ip=192.168.1.134
 ```
 
-瀏覽器可能會因 mixed content 或 Private Network Access 規則擋掉 request。比較穩的方式是：
+Chrome 會把 `192.168.x.x` 視為區網裝置。控制頁需要是 HTTPS secure context，瀏覽器可能會跳出 Local Network Access 權限提示；允許後才會放行控制頁連到 ESP32。
+
+不要用公開網域的 HTTP 版控制頁，例如：
 
 ```text
 http://g.elvismao.com/room-light?ip=192.168.1.134
 ```
 
-或讓部署端不要強制 HTTPS。
+這會被 Chrome 擋下，錯誤通常會提到 request client is not a secure context。
+
+如果瀏覽器仍然擋 HTTPS 控制頁連 HTTP ESP32，可改用本機控制頁，讓頁面從 `localhost` 開啟：
+
+```sh
+python3 -m http.server 8080 --directory web
+```
+
+再開：
+
+```text
+http://localhost:8080?ip=192.168.1.134
+```
 
 ## 開發檢查
 
