@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Room Light</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ESP32 WS2812</p>
+        <h1>Room Light</h1>
+      </div>
+
+      <div class="connection">
+        <label class="field endpoint-field">
+          <span>ESP32</span>
+          <input id="hostInput" autocomplete="off" inputmode="url" spellcheck="false" placeholder="192.168.1.134">
+        </label>
+        <button id="connectButton" class="button" type="button">連線</button>
+        <span id="connectionState" class="status-badge is-idle">未連線</span>
+      </div>
+    </header>
+
+    <div id="mixedContentNotice" class="notice" hidden></div>
+
+    <section class="workspace" aria-label="Room light controls">
+      <aside class="panel mode-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Mode</p>
+            <h2>燈光效果</h2>
+          </div>
+        </div>
+
+        <div id="modeList" class="mode-list" role="listbox" aria-label="燈光效果"></div>
+      </aside>
+
+      <section class="panel controls-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Control</p>
+            <h2>即時控制</h2>
+          </div>
+          <button id="saveButton" class="button secondary" type="button">設為開機預設</button>
+        </div>
+
+        <div class="readout-grid">
+          <div class="readout">
+            <span>目前模式</span>
+            <strong id="modeReadout">-</strong>
+          </div>
+          <div class="readout">
+            <span>IP</span>
+            <strong id="ipReadout">-</strong>
+          </div>
+          <div class="readout">
+            <span>同步</span>
+            <strong id="syncReadout">待命</strong>
+          </div>
+        </div>
+
+        <div class="control-grid">
+          <div class="control-block">
+            <div class="label-row">
+              <label for="countRange">全亮顆數</label>
+              <input id="countInput" class="number-input" type="number" min="1" max="300" value="300">
+            </div>
+            <input id="countRange" type="range" min="1" max="300" value="300">
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label for="brightnessRange">亮度</label>
+              <output id="brightnessValue">120</output>
+            </div>
+            <input id="brightnessRange" type="range" min="1" max="255" value="120">
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label for="speedRange">速度</label>
+              <output id="speedValue">120</output>
+            </div>
+            <input id="speedRange" type="range" min="1" max="255" value="120">
+          </div>
+        </div>
+
+        <section class="color-section" aria-label="主色">
+          <div class="panel-head compact">
+            <div>
+              <p class="eyebrow">Color</p>
+              <h2>主色</h2>
+            </div>
+            <div class="color-chip">
+              <span id="colorSwatch"></span>
+              <code id="colorHex">#0078FF</code>
+            </div>
+          </div>
+
+          <canvas id="colorPlane" class="color-plane" aria-label="色盤"></canvas>
+          <canvas id="hueStrip" class="hue-strip" aria-label="色相"></canvas>
+
+          <div id="presetColors" class="preset-colors" aria-label="快速顏色"></div>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
