@@ -45,6 +45,14 @@ input {
   font: inherit;
 }
 
+main,
+header,
+section,
+aside {
+  min-width: 0;
+  min-height: 0;
+}
+
 button {
   border: 0;
 }
@@ -66,6 +74,7 @@ button {
   grid-template-columns: minmax(180px, 1fr) minmax(320px, 620px);
   gap: 16px;
   align-items: end;
+  min-height: 72px;
   margin-bottom: 16px;
 }
 
@@ -201,7 +210,7 @@ button:focus-visible,
 
 .workspace {
   display: grid;
-  flex: 1;
+  flex: 1 1 auto;
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
