@@ -1,2 +1,6 @@
 .DS_Store
 .pio/
+wifi_config.h
+.env
+.env.*
+!.env.example

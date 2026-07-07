@@ -14,12 +14,32 @@
 #define POWER_VOLTS 5
 #define MAX_MA 3000
 
-const char* WIFI_SSID = "你的 WiFi 名稱";
-const char* WIFI_PASS = "你的 WiFi 密碼";
+#if __has_include("wifi_config.h")
+#include "wifi_config.h"
+#endif
+
+#ifndef ROOM_LIGHT_WIFI_SSID
+#define ROOM_LIGHT_WIFI_SSID ""
+#endif
+
+#ifndef ROOM_LIGHT_WIFI_PASS
+#define ROOM_LIGHT_WIFI_PASS ""
+#endif
+
+#ifndef ROOM_LIGHT_AP_SSID
+#define ROOM_LIGHT_AP_SSID "ESP32-WS2812"
+#endif
+
+#ifndef ROOM_LIGHT_AP_PASS
+#define ROOM_LIGHT_AP_PASS "12345678"
+#endif
+
+const char* WIFI_SSID = ROOM_LIGHT_WIFI_SSID;
+const char* WIFI_PASS = ROOM_LIGHT_WIFI_PASS;
 
 // Wi-Fi 連不上時會開這個 AP
-const char* AP_SSID = "ESP32-WS2812";
-const char* AP_PASS = "12345678";
+const char* AP_SSID = ROOM_LIGHT_AP_SSID;
+const char* AP_PASS = ROOM_LIGHT_AP_PASS;
 
 const char* CONTROL_PAGE_URL = "http://g.elvismao.com/room-light";
 

@@ -37,19 +37,31 @@ http://g.elvismao.com/room-light?ip=192.168.1.134
 
 ## Wi-Fi 設定
 
-在 [room-light.ino](room-light.ino) 修改：
+Wi-Fi 帳號密碼放在本機設定檔，不要直接寫進 [room-light.ino](room-light.ino)。
 
-```cpp
-const char* WIFI_SSID = "你的 WiFi 名稱";
-const char* WIFI_PASS = "你的 WiFi 密碼";
+先複製範例：
+
+```sh
+cp wifi_config.example.h wifi_config.h
 ```
 
-如果連不上 Wi-Fi，ESP32 會開 AP：
+再修改 `wifi_config.h`：
 
 ```cpp
-const char* AP_SSID = "ESP32-WS2812";
-const char* AP_PASS = "12345678";
+#define ROOM_LIGHT_WIFI_SSID "你的 WiFi 名稱"
+#define ROOM_LIGHT_WIFI_PASS "你的 WiFi 密碼"
 ```
+
+`wifi_config.h` 已列在 [.gitignore](.gitignore)，不會被 commit 或 push。repo 只保留可公開的 [wifi_config.example.h](wifi_config.example.h)。
+
+如果沒有建立 `wifi_config.h`，或連不上 Wi-Fi，ESP32 會開 AP：
+
+```cpp
+#define ROOM_LIGHT_AP_SSID "ESP32-WS2812"
+#define ROOM_LIGHT_AP_PASS "12345678"
+```
+
+要改 AP 名稱或密碼，也可以在 `wifi_config.h` 裡取消註解並覆寫 `ROOM_LIGHT_AP_SSID` / `ROOM_LIGHT_AP_PASS`。
 
 Serial monitor 會印出目前 IP。外部控制頁使用 query string 指定 ESP32：
 
