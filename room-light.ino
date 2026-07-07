@@ -7,7 +7,7 @@
 #define LED_TYPE WS2812B
 #define COLOR_ORDER GRB
 
-// 編譯時最大支援顆數，實際使用顆數可在網頁調整
+// 編譯時最大支援顆數，實際使用顆數可在外部網頁調整
 #define MAX_LEDS 300
 
 // 電源限制，避免全白爆電流
@@ -21,377 +21,23 @@ const char* WIFI_PASS = "你的 WiFi 密碼";
 const char* AP_SSID = "ESP32-WS2812";
 const char* AP_PASS = "12345678";
 
+const char* CONTROL_PAGE_URL = "http://g.elvismao.com/room-light";
+
 CRGB leds[MAX_LEDS];
 
 WebServer server(80);
 Preferences prefs;
 
-String currentMode = "rave";
+String currentMode = "gradient";
 
-uint16_t ledCount = 60;
+uint16_t ledCount = MAX_LEDS;
 uint8_t brightness = 120;
 uint8_t speedValue = 120;
 
 CRGB pickedColor = CRGB(0, 120, 255);
 
-bool testMode = false;
-bool testFillMode = false;
-uint16_t testIndex = 0;
-
 uint8_t gHue = 0;
 unsigned long lastFrameMs = 0;
-
-const char INDEX_HTML[] PROGMEM = R"rawliteral(
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ESP32 WS2812 控制台</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #070812;
-      --card: rgba(255,255,255,.08);
-      --card2: rgba(255,255,255,.12);
-      --text: #f4f7ff;
-      --muted: #9aa6c8;
-      --accent: #7c5cff;
-      --danger: #ff3b7b;
-      --ok: #23d18b;
-      --line: rgba(255,255,255,.15);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 20% 10%, rgba(124,92,255,.35), transparent 35%),
-        radial-gradient(circle at 80% 0%, rgba(255,59,123,.28), transparent 32%),
-        radial-gradient(circle at 50% 100%, rgba(35,209,139,.14), transparent 38%),
-        var(--bg);
-      padding: 24px;
-    }
-
-    .wrap {
-      max-width: 920px;
-      margin: 0 auto;
-    }
-
-    h1 {
-      font-size: clamp(28px, 5vw, 48px);
-      line-height: 1;
-      margin: 0 0 8px;
-      letter-spacing: -0.04em;
-    }
-
-    .sub {
-      color: var(--muted);
-      margin-bottom: 24px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    @media (max-width: 760px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      padding: 18px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 20px 80px rgba(0,0,0,.24);
-    }
-
-    .card h2 {
-      font-size: 18px;
-      margin: 0 0 14px;
-    }
-
-    label {
-      display: block;
-      color: var(--muted);
-      font-size: 13px;
-      margin: 14px 0 6px;
-    }
-
-    input, select, button {
-      width: 100%;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: rgba(0,0,0,.28);
-      color: var(--text);
-      padding: 12px 14px;
-      font-size: 15px;
-      outline: none;
-    }
-
-    input[type="range"] {
-      padding: 0;
-    }
-
-    input[type="color"] {
-      height: 48px;
-      padding: 6px;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      background: linear-gradient(135deg, var(--accent), #ff3b7b);
-      font-weight: 700;
-      margin-top: 10px;
-    }
-
-    button.secondary {
-      background: var(--card2);
-      border: 1px solid var(--line);
-    }
-
-    button.good {
-      background: linear-gradient(135deg, #23d18b, #00a3ff);
-    }
-
-    button.danger {
-      background: linear-gradient(135deg, #ff3b7b, #ff8a00);
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .status {
-      margin-top: 16px;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.6;
-      word-break: break-word;
-    }
-
-    .pill {
-      display: inline-block;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: rgba(255,255,255,.1);
-      color: var(--text);
-      margin: 2px;
-    }
-
-    .big {
-      font-size: 32px;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <h1>WS2812 Control</h1>
-    <div class="sub">ESP32 內網 LED 控制台 / Nightclub mode ready.</div>
-
-    <div class="grid">
-      <section class="card">
-        <h2>動畫控制</h2>
-
-        <label>動畫模式</label>
-        <select id="mode">
-          <option value="off">Off</option>
-          <option value="solid">Solid</option>
-          <option value="rainbow">Rainbow</option>
-          <option value="rave">Rave / 夜店彩虹閃爍</option>
-          <option value="strobe">Strobe / 頻閃</option>
-          <option value="pulse">Pulse / 呼吸脈衝</option>
-          <option value="confetti">Confetti / 彩色碎片</option>
-          <option value="bpm">BPM / 節拍波</option>
-          <option value="juggle">Juggle / 多點跳動</option>
-          <option value="scanner">Scanner / 掃描光</option>
-          <option value="chase">Chase / 追光</option>
-          <option value="comet">Comet / 彗星拖尾</option>
-        </select>
-
-        <label>LED 顆數</label>
-        <input id="count" type="number" min="1" max="300" value="60">
-
-        <label>亮度 <span id="brightnessText"></span></label>
-        <input id="brightness" type="range" min="1" max="255" value="120">
-
-        <label>速度 <span id="speedText"></span></label>
-        <input id="speed" type="range" min="1" max="255" value="120">
-
-        <label>主色</label>
-        <input id="color" type="color" value="#0078ff">
-
-        <button onclick="applySettings()">套用</button>
-        <button class="secondary" onclick="saveSettings()">套用並儲存</button>
-
-        <div class="status" id="status"></div>
-      </section>
-
-      <section class="card">
-        <h2>LED 顆數測量工具</h2>
-
-        <div class="hint">
-          用這個確認燈條實際有幾顆。輸入你猜的總顆數，按「只亮最後一顆」。
-          如果亮的不是實體最後一顆，就調整顆數直到真正最後一顆亮。
-        </div>
-
-        <label>測試顆數</label>
-        <input id="testCount" type="number" min="1" max="300" value="60">
-
-        <button class="danger" onclick="testLast()">只亮最後一顆</button>
-        <button class="good" onclick="testFill()">填滿到最後一顆，最後一顆紅色</button>
-
-        <label>只亮第 N 顆，從 1 開始</label>
-        <input id="testN" type="number" min="1" value="1">
-
-        <div class="row">
-          <button class="secondary" onclick="stepTest(-1)">上一顆</button>
-          <button class="secondary" onclick="stepTest(1)">下一顆</button>
-        </div>
-
-        <button onclick="testIndex()">只亮第 N 顆</button>
-        <button class="secondary" onclick="exitTest()">退出測試模式</button>
-
-        <div class="status">
-          <div>目前測試位置</div>
-          <div class="big" id="testNow">-</div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-<script>
-const $ = id => document.getElementById(id);
-
-function qs(params) {
-  return new URLSearchParams(params).toString();
-}
-
-function updateTexts() {
-  $("brightnessText").textContent = $("brightness").value;
-  $("speedText").textContent = $("speed").value;
-}
-
-$("brightness").addEventListener("input", updateTexts);
-$("speed").addEventListener("input", updateTexts);
-
-async function getStatus() {
-  const r = await fetch("/api/status");
-  const s = await r.json();
-
-  $("mode").value = s.mode;
-  $("count").value = s.count;
-  $("testCount").value = s.count;
-  $("brightness").value = s.brightness;
-  $("speed").value = s.speed;
-  $("color").value = s.color;
-  $("count").max = s.max;
-  $("testCount").max = s.max;
-  $("testN").max = s.count;
-
-  $("status").innerHTML =
-    `<span class="pill">IP ${s.ip}</span>` +
-    `<span class="pill">Mode ${s.mode}</span>` +
-    `<span class="pill">LED ${s.count}/${s.max}</span>` +
-    `<span class="pill">Test ${s.test ? "ON" : "OFF"}</span>`;
-
-  $("testNow").textContent = s.test ? `${s.testIndexOneBased} / ${s.count}` : "-";
-  updateTexts();
-}
-
-async function applySettings() {
-  await fetch("/api/set?" + qs({
-    mode: $("mode").value,
-    count: $("count").value,
-    brightness: $("brightness").value,
-    speed: $("speed").value,
-    color: $("color").value
-  }));
-  await getStatus();
-}
-
-async function saveSettings() {
-  await fetch("/api/set?" + qs({
-    mode: $("mode").value,
-    count: $("count").value,
-    brightness: $("brightness").value,
-    speed: $("speed").value,
-    color: $("color").value,
-    save: 1
-  }));
-  await getStatus();
-}
-
-async function testLast() {
-  await fetch("/api/test?" + qs({
-    action: "last",
-    count: $("testCount").value
-  }));
-  await getStatus();
-}
-
-async function testFill() {
-  await fetch("/api/test?" + qs({
-    action: "fill",
-    count: $("testCount").value
-  }));
-  await getStatus();
-}
-
-async function testIndex() {
-  await fetch("/api/test?" + qs({
-    action: "index",
-    count: $("testCount").value,
-    n: $("testN").value
-  }));
-  await getStatus();
-}
-
-async function stepTest(delta) {
-  let n = parseInt($("testN").value || "1", 10);
-  n += delta;
-  if (n < 1) n = 1;
-
-  const max = parseInt($("testCount").value || "1", 10);
-  if (n > max) n = max;
-
-  $("testN").value = n;
-  await testIndex();
-}
-
-async function exitTest() {
-  await fetch("/api/test?action=off");
-  await getStatus();
-}
-
-getStatus();
-setInterval(getStatus, 3000);
-</script>
-</body>
-</html>
-)rawliteral";
 
 String colorToHex(const CRGB& c) {
   char buf[8];
@@ -423,6 +69,49 @@ uint8_t clampByte(int v, uint8_t minValue = 1) {
   return (uint8_t)v;
 }
 
+bool isKnownMode(const String& mode) {
+  return mode == "off" ||
+    mode == "solid" ||
+    mode == "gradient" ||
+    mode == "slow-gradient" ||
+    mode == "lounge" ||
+    mode == "motel-neon" ||
+    mode == "amber-wave" ||
+    mode == "velvet" ||
+    mode == "aurora" ||
+    mode == "lava-lamp" ||
+    mode == "champagne" ||
+    mode == "rainbow" ||
+    mode == "rave" ||
+    mode == "strobe" ||
+    mode == "pulse" ||
+    mode == "confetti" ||
+    mode == "bpm" ||
+    mode == "juggle" ||
+    mode == "scanner" ||
+    mode == "chase" ||
+    mode == "comet";
+}
+
+CRGB hsvColor(uint8_t hue, uint8_t saturation, uint8_t value) {
+  CRGB color;
+  hsv2rgb_rainbow(CHSV(hue, saturation, value), color);
+  return color;
+}
+
+uint8_t pickedHue() {
+  CHSV hsv = rgb2hsv_approximate(pickedColor);
+  return hsv.hue;
+}
+
+uint8_t ledGradientIndex(uint16_t i, uint8_t offset = 0) {
+  if (ledCount <= 1) {
+    return offset;
+  }
+
+  return (uint8_t)(((uint32_t)i * 255 / (ledCount - 1)) + offset);
+}
+
 void clearAll() {
   fill_solid(leds, MAX_LEDS, CRGB::Black);
 }
@@ -450,6 +139,10 @@ void loadSettingsFromFlash() {
   speedValue = clampByte(prefs.getUChar("speed", speedValue));
   currentMode = prefs.getString("mode", currentMode);
 
+  if (!isKnownMode(currentMode)) {
+    currentMode = "gradient";
+  }
+
   uint32_t c = prefs.getUInt("color", 0x0078ff);
   pickedColor = CRGB((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
   prefs.end();
@@ -470,26 +163,47 @@ String statusJson() {
   json += "\"brightness\":" + String(brightness) + ",";
   json += "\"speed\":" + String(speedValue) + ",";
   json += "\"color\":\"" + colorToHex(pickedColor) + "\",";
-  json += "\"test\":" + String(testMode ? "true" : "false") + ",";
-  json += "\"testIndex\":" + String(testIndex) + ",";
-  json += "\"testIndexOneBased\":" + String(testIndex + 1) + ",";
-  json += "\"ip\":\"" + getIpString() + "\"";
+  json += "\"ip\":\"" + getIpString() + "\",";
+  json += "\"controlPage\":\"" + String(CONTROL_PAGE_URL) + "\"";
   json += "}";
   return json;
 }
 
+void sendCorsHeaders() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  server.sendHeader("Access-Control-Allow-Private-Network", "true");
+  server.sendHeader("Cache-Control", "no-store");
+}
+
+void sendJson(int code, String json) {
+  sendCorsHeaders();
+  server.send(code, "application/json", json);
+}
+
 void handleRoot() {
-  server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
+  String url = String(CONTROL_PAGE_URL) + "?ip=" + getIpString();
+  server.sendHeader("Location", url);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(302, "text/plain; charset=utf-8", "Control page: " + url + "\n");
+}
+
+void handleOptions() {
+  sendCorsHeaders();
+  server.send(204, "text/plain", "");
 }
 
 void handleStatus() {
-  server.send(200, "application/json", statusJson());
+  sendJson(200, statusJson());
 }
 
 void handleSet() {
   if (server.hasArg("mode")) {
-    currentMode = server.arg("mode");
-    testMode = false;
+    String nextMode = server.arg("mode");
+    if (isKnownMode(nextMode)) {
+      currentMode = nextMode;
+    }
   }
 
   if (server.hasArg("count")) {
@@ -512,58 +226,16 @@ void handleSet() {
     saveSettingsToFlash();
   }
 
-  server.send(200, "application/json", statusJson());
+  sendJson(200, statusJson());
 }
 
-void handleTest() {
-  if (server.hasArg("count")) {
-    ledCount = clampCount(server.arg("count").toInt());
-  }
-
-  String action = server.arg("action");
-
-  if (action == "off") {
-    testMode = false;
-    testFillMode = false;
-    clearAll();
-    FastLED.show();
-    server.send(200, "application/json", statusJson());
+void handleNotFound() {
+  if (server.method() == HTTP_OPTIONS) {
+    handleOptions();
     return;
   }
 
-  testMode = true;
-  testFillMode = false;
-
-  if (action == "last") {
-    testIndex = ledCount - 1;
-  } else if (action == "fill") {
-    testIndex = ledCount - 1;
-    testFillMode = true;
-  } else if (action == "index") {
-    int n = server.hasArg("n") ? server.arg("n").toInt() : 1;
-
-    if (n < 1) n = 1;
-    if (n > ledCount) n = ledCount;
-
-    testIndex = n - 1;
-  }
-
-  server.send(200, "application/json", statusJson());
-}
-
-void renderTestMode() {
-  clearAll();
-
-  if (testFillMode) {
-    for (uint16_t i = 0; i < ledCount; i++) {
-      leds[i] = CRGB(0, 0, 32);
-    }
-
-    leds[ledCount - 1] = CRGB::Red;
-    return;
-  }
-
-  leds[testIndex] = CRGB::Red;
+  sendJson(404, "{\"error\":\"not_found\"}");
 }
 
 void renderOff() {
@@ -572,6 +244,136 @@ void renderOff() {
 
 void renderSolid() {
   fill_solid(leds, ledCount, pickedColor);
+}
+
+void renderGradient() {
+  uint8_t base = pickedHue();
+  CRGBPalette16 palette = CRGBPalette16(
+    hsvColor(base + 128, 210, 56),
+    pickedColor,
+    hsvColor(base + 24, 190, 230),
+    hsvColor(base + 176, 170, 96)
+  );
+
+  for (uint16_t i = 0; i < ledCount; i++) {
+    leds[i] = ColorFromPalette(palette, ledGradientIndex(i), 255, LINEARBLEND);
+  }
+}
+
+void renderSlowGradient() {
+  uint8_t base = pickedHue();
+  CRGBPalette16 palette = CRGBPalette16(
+    hsvColor(base + 144, 210, 48),
+    pickedColor,
+    CRGB(255, 128, 48),
+    hsvColor(base + 72, 170, 140)
+  );
+
+  uint8_t offset = gHue / 5;
+  for (uint16_t i = 0; i < ledCount; i++) {
+    leds[i] = ColorFromPalette(palette, ledGradientIndex(i, offset), 245, LINEARBLEND);
+  }
+}
+
+void renderLounge() {
+  CRGBPalette16 palette = CRGBPalette16(
+    CRGB(10, 4, 8),
+    pickedColor,
+    CRGB(255, 106, 34),
+    CRGB(42, 6, 70)
+  );
+
+  uint8_t bpm = map(speedValue, 1, 255, 4, 24);
+  uint8_t offset = gHue / 8;
+
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t level = beatsin8(bpm, 170, 255, 0, i * 3);
+    leds[i] = ColorFromPalette(palette, ledGradientIndex(i, offset), level, LINEARBLEND);
+  }
+}
+
+void renderMotelNeon() {
+  uint8_t drift = gHue / 3;
+
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t waveA = sin8(i * 9 + drift);
+    uint8_t waveB = sin8(i * 5 - drift * 2);
+    CRGB a = blend(CRGB(255, 35, 126), CRGB(24, 216, 255), waveA);
+    CRGB b = blend(CRGB(86, 38, 255), CRGB(255, 142, 35), waveB);
+    CRGB c = blend(a, b, 92);
+    c.nscale8_video(beatsin8(map(speedValue, 1, 255, 5, 30), 150, 255, 0, i * 6));
+    leds[i] = c;
+  }
+}
+
+void renderAmberWave() {
+  uint8_t phase = gHue / 3;
+
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t wave = sin8(ledGradientIndex(i, phase));
+    CRGB color = blend(CRGB(54, 12, 0), CRGB(255, 176, 58), wave);
+    color.nscale8_video(176 + scale8(wave, 79));
+    leds[i] = color;
+  }
+}
+
+void renderVelvet() {
+  CRGBPalette16 palette = CRGBPalette16(
+    CRGB(16, 0, 18),
+    CRGB(92, 8, 52),
+    CRGB(160, 24, 60),
+    CRGB(20, 4, 42)
+  );
+
+  uint8_t offset = gHue / 10;
+  for (uint16_t i = 0; i < ledCount; i++) {
+    leds[i] = ColorFromPalette(palette, ledGradientIndex(i, offset), 225, LINEARBLEND);
+  }
+
+  if (random8() < map(speedValue, 1, 255, 2, 24)) {
+    leds[random16(ledCount)] += CRGB(80, 24, 38);
+  }
+}
+
+void renderAurora() {
+  CRGBPalette16 palette = CRGBPalette16(
+    CRGB(0, 24, 36),
+    CRGB(0, 184, 150),
+    CRGB(64, 72, 255),
+    CRGB(255, 96, 180)
+  );
+
+  uint16_t drift = millis() / map(speedValue, 1, 255, 48, 8);
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t noise = inoise8(i * 18, drift);
+    uint8_t index = noise + ledGradientIndex(i, gHue / 5);
+    leds[i] = ColorFromPalette(palette, index, 215, LINEARBLEND);
+  }
+}
+
+void renderLavaLamp() {
+  uint16_t drift = millis() / map(speedValue, 1, 255, 84, 12);
+
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t noise = inoise8(i * 22, drift);
+    CRGB color = ColorFromPalette(LavaColors_p, noise, 230, LINEARBLEND);
+    color.nscale8_video(210);
+    leds[i] = color;
+  }
+}
+
+void renderChampagne() {
+  for (uint16_t i = 0; i < ledCount; i++) {
+    uint8_t index = ledGradientIndex(i, gHue / 12);
+    uint8_t wave = sin8(index);
+    CRGB color = blend(CRGB(38, 18, 2), CRGB(255, 205, 112), wave);
+    color.nscale8_video(170 + scale8(wave, 70));
+    leds[i] = color;
+  }
+
+  if (random8() < map(speedValue, 1, 255, 6, 48)) {
+    leds[random16(ledCount)] += CRGB(255, 236, 190);
+  }
 }
 
 void renderRainbow() {
@@ -644,6 +446,10 @@ void renderComet() {
   static uint16_t pos = 0;
   static int8_t dir = 1;
 
+  if (pos >= ledCount) {
+    pos = ledCount - 1;
+  }
+
   uint8_t stepChance = map(speedValue, 1, 255, 40, 255);
 
   if (random8() < stepChance) {
@@ -711,6 +517,24 @@ void renderCurrentMode() {
     renderOff();
   } else if (currentMode == "solid") {
     renderSolid();
+  } else if (currentMode == "gradient") {
+    renderGradient();
+  } else if (currentMode == "slow-gradient") {
+    renderSlowGradient();
+  } else if (currentMode == "lounge") {
+    renderLounge();
+  } else if (currentMode == "motel-neon") {
+    renderMotelNeon();
+  } else if (currentMode == "amber-wave") {
+    renderAmberWave();
+  } else if (currentMode == "velvet") {
+    renderVelvet();
+  } else if (currentMode == "aurora") {
+    renderAurora();
+  } else if (currentMode == "lava-lamp") {
+    renderLavaLamp();
+  } else if (currentMode == "champagne") {
+    renderChampagne();
   } else if (currentMode == "rainbow") {
     renderRainbow();
   } else if (currentMode == "rave") {
@@ -732,7 +556,7 @@ void renderCurrentMode() {
   } else if (currentMode == "comet") {
     renderComet();
   } else {
-    renderRave();
+    renderGradient();
   }
 }
 
@@ -746,13 +570,7 @@ void updateLeds() {
   lastFrameMs = millis();
 
   FastLED.setBrightness(brightness);
-
-  if (testMode) {
-    renderTestMode();
-  } else {
-    renderCurrentMode();
-  }
-
+  renderCurrentMode();
   blackOutUnused();
   FastLED.show();
 
@@ -801,9 +619,12 @@ void connectWiFi() {
 
 void setupServer() {
   server.on("/", HTTP_GET, handleRoot);
+  server.on("/", HTTP_OPTIONS, handleOptions);
   server.on("/api/status", HTTP_GET, handleStatus);
+  server.on("/api/status", HTTP_OPTIONS, handleOptions);
   server.on("/api/set", HTTP_GET, handleSet);
-  server.on("/api/test", HTTP_GET, handleTest);
+  server.on("/api/set", HTTP_OPTIONS, handleOptions);
+  server.onNotFound(handleNotFound);
 
   server.begin();
 }
