@@ -500,6 +500,10 @@ input[type="range"] {
 		margin: 0 -12px 14px;
 	}
 
+	.label-row {
+		min-height: unset;
+	}
+
 	.preset-colors {
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 	}
